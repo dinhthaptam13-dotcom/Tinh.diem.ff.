@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ Thống Tính Điểm Giải Đấu Free Fire</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --panel-bg: #1e1e1e;
+            --primary: #ffaa00;
+            --text: #ffffff;
+            --border: #333333;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+        }
+        h1, h2 { color: var(--primary); text-align: center; }
+        .container { max-width: 1200px; margin: auto; }
+        .config-panel { background: var(--panel-bg); padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid var(--border); }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input, select { width: 100%; padding: 10px; box-sizing: border-box; background: #2a2a2a; color: white; border: 1px solid var(--border); border-radius: 4px; }
+        
+        .teams-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .team-card { background: var(--panel-bg); padding: 15px; border-radius: 8px; border: 1px solid var(--border); }
+        .team-card h3 { margin-top: 0; color: var(--primary); }
+        
+        button { background-color: var(--primary); color: #000; font-weight: bold; padding: 15px 20px; border: none; border-radius: 4px; cursor: pointer; width: 100%; font-size: 16px; margin-bottom: 20px; }
+        button:hover { background-color: #ffcc00; }
+        
+        table { width: 100%; border-collapse: collapse; background: var(--panel-bg); }
+        th, td { padding: 12px; text-align: center; border-bottom: 1px solid var(--border); }
+        th { background-color: #2a2a2a; color: var(--primary); }
+        .team-logo { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; vertical-align: middle; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Công Cụ Tính Điểm Free Fire</h1>
+
+    <!-- Cài đặt giải đấu -->
+    <div class="config-panel">
+        <h2>Cài Đặt Cấu Hình</h2>
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;">
+            <div class="form-group">
+                <label>Thời gian bắt đầu:</label>
+                <input type="datetime-local" id="startTime">
+            </div>
+            <div class="form-group">
+                <label>Thời gian kết thúc:</label>
+                <input type="datetime-local" id="endTime">
+            </div>
+            <div class="form-group">
+                <label>Thể thức tính điểm:</label>
+                <select id="formatRule">
+                    <option value="garena">Garena Free Fire Tiêu Chuẩn</option>
+                    <option value="rush">Champions Rush</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <!-- Danh sách đội -->
+    <h2>Danh Sách 12 Đội Thi Đấu</h2>
+    <div class="teams-grid" id="teamsContainer">
+        <!-- Javascript sẽ tự động tạo 12 ô nhập liệu ở đây -->
+    </div>
+
+    <button onclick="generateLeaderboard()">Tải Dữ Liệu & Tạo Bảng Điểm</button>
+
+    <!-- Bảng điểm -->
+    <div id="leaderboardSection" style="display: none;">
+        <h2>Bảng Xếp Hạng Tuyệt Đối</h2>
+        <table id="leaderboardTable">
+            <thead>
+                <tr>
+                    <th>TOP</th>
+                    <th>Logo</th>
+                    <th>Tên Đội</th>
+                    <th>ID Đội Trưởng</th>
+                    <th>Điểm Hạ Gục</th>
+                    <th>Điểm Hạng</th>
+                    <th>Tổng Điểm</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- Dữ liệu bảng điểm sẽ hiển thị ở đây -->
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // 1. Tự động tạo form nhập liệu cho 12 đội
+    const teamsContainer = document.getElementById('teamsContainer');
+    for (let i = 1; i <= 12; i++) {
+        const teamHTML = `
+            <div class="team-card" id="team-${i}">
+                <h3>Đội ${i}</h3>
+                <div class="form-group">
+                    <input type="text" id="teamName-${i}" placeholder="Tên Đội" value="Team ${i}">
+                </div>
+                <div class="form-group">
+                    <input type="text" id="teamLogo-${i}" placeholder="URL Logo (Link ảnh)" value="https://via.placeholder.com/40/ffaa00/000000?text=${i}">
+                </div>
+                <div class="form-group">
+                    <input type="text" id="teamCaptain-${i}" placeholder="ID Đội Trưởng (UID)">
+                </div>
+                <div class="form-group">
+                    <input type="text" id="teamMembers-${i}" placeholder="UID Các thành viên (Cách nhau dấu phẩy)">
+                </div>
+            </div>
+        `;
+        teamsContainer.innerHTML += teamHTML;
+    }
+
+    // 2. Hàm giả lập việc lấy điểm từ https://congdong.ff.garena.vn/tinh-diem
+    // Bạn cần thay thế hàm này bằng API gọi tới server Backend của bạn
+    async function fetchPointsFromGarena(uids, startTime, endTime) {
+        // Giả lập độ trễ mạng
+        await new Promise(resolve => setTimeout(resolve, 500));
+        
+        // Tạo dữ liệu ngẫu nhiên để minh họa
+        return {
+            kills: Math.floor(Math.random() * 30),
+            placement: Math.floor(Math.random() * 50) + 10
+        };
+    }
+
+    // 3. Hàm tính điểm và tạo bảng
+    async function generateLeaderboard() {
+        const formatRule = document.getElementById('formatRule').value;
+        const startTime = document.getElementById('startTime').value;
+        const endTime = document.getElementById('endTime').value;
+
+        if (!startTime || !endTime) {
+            alert("Vui lòng chọn khung giờ Bắt đầu và Kết thúc!");
+            return;
+        }
+
+        const teamsData = [];
+        const btn = document.querySelector('button');
+        btn.innerText = "Đang tính toán dữ liệu...";
+        btn.disabled = true;
+
+        // Thu thập thông tin 12 đội
+        for (let i = 1; i <= 12; i++) {
+            const name = document.getElementById(`teamName-${i}`).value;
+            const logo = document.getElementById(`teamLogo-${i}`).value;
+            const captainId = document.getElementById(`teamCaptain-${i}`).value;
+            
+            // Lấy điểm qua API giả lập
+            const stats = await fetchPointsFromGarena([captainId], startTime, endTime);
+            
+            let killPoints = stats.kills;
+            let placementPoints = stats.placement;
+            let totalScore = 0;
+
+            // Áp dụng hệ số theo thể thức
+            if (formatRule === 'rush') {
+                // Thể thức Champions Rush: Điểm Kill nhân đôi, hoặc quy tắc riêng của bạn
+                killPoints = stats.kills * 2; 
+                totalScore = killPoints + placementPoints;
+            } else {
+                // Thể thức Garena Tiêu chuẩn (1 kill = 1 điểm)
+                totalScore = killPoints + placementPoints;
+            }
+
+            teamsData.push({
+                name: name || `Đội ${i}`,
+                logo: logo,
+                captainId: captainId || "Trống",
+                kills: killPoints,
+                placement: placementPoints,
+                total: totalScore
+            });
+        }
+
+        // Sắp xếp bảng điểm từ cao xuống thấp
+        teamsData.sort((a, b) => b.total - a.total);
+
+        // Hiển thị ra bảng
+        const tbody = document.querySelector('#leaderboardTable tbody');
+        tbody.innerHTML = ''; // Xóa dữ liệu cũ
+        
+        teamsData.forEach((team, index) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><strong>#${index + 1}</strong></td>
+                <td><img src="${team.logo}" class="team-logo" alt="Logo"></td>
+                <td><strong>${team.name}</strong></td>
+                <td>${team.captainId}</td>
+                <td>${team.kills}</td>
+                <td>${team.placement}</td>
+                <td style="color: var(--primary); font-size: 1.2em; font-weight: bold;">${team.total}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        document.getElementById('leaderboardSection').style.display = 'block';
+        btn.innerText = "Tính Điểm & Tạo Bảng";
+        btn.disabled = false;
+    }
+</script>
+</body>
+  </html>
+  
